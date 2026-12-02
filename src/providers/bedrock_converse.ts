@@ -18,9 +18,23 @@ import { assertInlineSources } from '../util/content_sources';
 // was already treated this way, and later generations are assumed to follow 5.5.
 const SAMPLING_DEPRECATED = /claude-(?:opus-4|[a-z]+-(?:[5-9]|\d{2,}))/;
 
+// Other models that answer 400 "This model doesn't support the temperature field." (and the same for topP) on
+// Converse. Measured with Global inference profiles: OpenAI GPT-5.6 Sol/Terra/Luna, GPT-6 Astra/Sol/Luna, GPT-6.1 Sol
+// and Moonshot AI Kimi K3. gpt-oss and Kimi K2.x are not in this list.
+const SAMPLING_REJECTED = /openai\.gpt-(?:5\.6|6|6\.1)-|moonshotai\.kimi-k3/;
+
+// Models that answer 400 "Unknown parameter: 'thinking'" when the Anthropic-style thinking field is sent: the same
+// OpenAI GPT models. Kimi K3 accepts it. A thinking request (body field or think-budget header) is ignored for them.
+const THINKING_REJECTED = /openai\.gpt-(?:5\.6|6|6\.1)-/;
+
+// Whether the model rejects the Anthropic-style thinking field.
+export function rejectsThinking(modelId: string): boolean {
+    return THINKING_REJECTED.test(modelId);
+}
+
 // Removes temperature and topP from an inferenceConfig when the model rejects them. Returns whether it does.
 export function stripDeprecatedSampling(modelId: string, inferenceConfig: any): boolean {
-    const deprecated = SAMPLING_DEPRECATED.test(modelId);
+    const deprecated = SAMPLING_DEPRECATED.test(modelId) || SAMPLING_REJECTED.test(modelId);
     if (deprecated) {
         delete inferenceConfig.temperature;
         delete inferenceConfig.topP;
@@ -894,6 +908,9 @@ class MessageConverter {
             // Fall back to model config (backward compat)
             thinking = true;
             thinkBudget = config.thinkBudget;
+        }
+        if (thinking && rejectsThinking(config.baseModelId || config.modelId)) {
+            thinking = false;
         }
 
         if (thinking) {
