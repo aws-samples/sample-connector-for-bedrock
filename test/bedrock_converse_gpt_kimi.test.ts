@@ -8,21 +8,26 @@ async function payloadFor(config: any, extra: any = {}): Promise<any> {
     return provider.chatMessageConverter.toPayload(request(extra), config);
 }
 
+// Reject sampling but accept the thinking field.
+const GPT_5_EARLY = ['global.openai.gpt-5.4', 'global.openai.gpt-5.5'];
 const GPT = [
     'global.openai.gpt-5.6-sol', 'global.openai.gpt-5.6-terra', 'global.openai.gpt-5.6-luna',
     'global.openai.gpt-6-astra', 'global.openai.gpt-6-sol', 'global.openai.gpt-6-luna',
-    'global.openai.gpt-6.1-sol', 'us.openai.gpt-6.1-sol', 'openai.gpt-6.1-sol',
+    'global.openai.gpt-6.1-sol', 'us.openai.gpt-6.1-sol', 'openai.gpt-6.1-sol', 'global.openai.gpt-6.1-terra',
+    'global.openai.gpt-6.2-sol', 'global.openai.gpt-6.2-astra',
+    // Not released yet: later GPT versions are expected to behave the same.
+    'global.openai.gpt-6.3-sol', 'global.openai.gpt-7-sol',
 ];
-const KIMI = ['global.moonshotai.kimi-k3', 'us.moonshotai.kimi-k3'];
+const KIMI = ['global.moonshotai.kimi-k3', 'us.moonshotai.kimi-k3', 'global.moonshotai.kimi-k3.1'];
 
 describe('bedrock-converse sampling parameters for OpenAI GPT and Kimi K3', () => {
-    it.each([...GPT, ...KIMI])('sends neither temperature nor topP to %s', async (modelId) => {
+    it.each([...GPT_5_EARLY, ...GPT, ...KIMI])('sends neither temperature nor topP to %s', async (modelId) => {
         const payload = await payloadFor({ modelId }, { temperature: 0.3, top_p: 0.9 });
         expect(payload.inferenceConfig).not.toHaveProperty('temperature');
         expect(payload.inferenceConfig).not.toHaveProperty('topP');
     });
 
-    it.each(['openai.gpt-oss-120b-1:0', 'moonshotai.kimi-k2.5', 'moonshot.kimi-k2-thinking'])(
+    it.each(['openai.gpt-oss-120b-1:0', 'openai.gpt-oss-20b-1:0', 'moonshotai.kimi-k2.5', 'moonshot.kimi-k2-thinking'])(
         'still sends both to %s', async (modelId) => {
             const payload = await payloadFor({ modelId }, { temperature: 0.3, top_p: 0.9 });
             expect(payload.inferenceConfig.temperature).toBe(0.3);
@@ -56,6 +61,7 @@ describe('bedrock-converse thinking for OpenAI GPT', () => {
             expect(payload.additionalModelRequestFields.thinking).toEqual({ type: 'enabled', budget_tokens: 2048 });
         }
         expect(rejectsThinking('global.moonshotai.kimi-k3')).toBe(false);
+        for (const modelId of GPT_5_EARLY) expect(rejectsThinking(modelId)).toBe(false);
         expect(rejectsThinking('openai.gpt-oss-120b-1:0')).toBe(false);
     });
 });

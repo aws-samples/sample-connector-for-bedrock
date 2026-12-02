@@ -19,13 +19,16 @@ import { assertInlineSources } from '../util/content_sources';
 const SAMPLING_DEPRECATED = /claude-(?:opus-4|[a-z]+-(?:[5-9]|\d{2,}))/;
 
 // Other models that answer 400 "This model doesn't support the temperature field." (and the same for topP) on
-// Converse. Measured with Global inference profiles: OpenAI GPT-5.6 Sol/Terra/Luna, GPT-6 Astra/Sol/Luna, GPT-6.1 Sol
-// and Moonshot AI Kimi K3. gpt-oss and Kimi K2.x are not in this list.
-const SAMPLING_REJECTED = /openai\.gpt-(?:5\.6|6|6\.1)-|moonshotai\.kimi-k3/;
+// Converse. Measured with Global inference profiles: OpenAI GPT-5.4, GPT-5.5, GPT-5.6 Sol/Terra/Luna, GPT-6
+// Astra/Sol/Luna, GPT-6.1 Sol/Terra, GPT-6.2 Sol/Astra, and Moonshot AI Kimi K3 and K3.1. Every GPT release since 5.4
+// has behaved the same, so GPT 5.x, 6.x and later are matched as a family. gpt-oss (which accepts both) and Kimi K2.x
+// are not in this list.
+const SAMPLING_REJECTED = /openai\.gpt-(?:5\.\d+|[6-9](?:\.\d+)?)(?:-|$)|moonshotai\.kimi-k3/;
 
-// Models that answer 400 "Unknown parameter: 'thinking'" when the Anthropic-style thinking field is sent: the same
-// OpenAI GPT models. Kimi K3 accepts it. A thinking request (body field or think-budget header) is ignored for them.
-const THINKING_REJECTED = /openai\.gpt-(?:5\.6|6|6\.1)-/;
+// Models that answer 400 "Unknown parameter: 'thinking'" (GPT-6.2: "The provided request is not valid") when the
+// Anthropic-style thinking field is sent: GPT-5.6, 6, 6.1 and 6.2, and later versions are matched too. GPT-5.4,
+// GPT-5.5 and Kimi K3 accept the field. A thinking request (body field or think-budget header) is ignored for them.
+const THINKING_REJECTED = /openai\.gpt-(?:5\.6|[6-9](?:\.\d+)?)-/;
 
 // Whether the model rejects the Anthropic-style thinking field.
 export function rejectsThinking(modelId: string): boolean {
