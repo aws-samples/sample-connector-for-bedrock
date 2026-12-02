@@ -39,10 +39,16 @@ export function converseUsageOf(usage?: TokenUsage): LegacyUsage {
     };
 }
 
+// The first text block of an answer. Reasoning models (for example xAI Grok, or Claude with thinking) put a
+// reasoningContent block first, so content[0] is not always the text.
+export function firstTextOf(content?: any[]): string | undefined {
+    return content?.find((c: any) => c.text)?.text;
+}
+
 // The usage of a non-stream call, for saveThread.
-function syncUsageOf(apiResponse: ConverseCommandOutput): ResponseData {
+export function syncUsageOf(apiResponse: ConverseCommandOutput): ResponseData {
     return {
-        text: apiResponse.output.message?.content[0]?.text,
+        text: firstTextOf(apiResponse.output.message?.content),
         ...converseUsageOf(apiResponse.usage),
         invocation_latency: 0,
         first_byte_latency: apiResponse.metrics.latencyMs
@@ -448,21 +454,17 @@ export default class BedrockConverse extends AbstractProvider {
         const totalTokens = apiResponse.usage?.totalTokens;
         const { latencyMs } = apiResponse.metrics;
         const response: ResponseData = {
-            text: content[0].text,
+            text: firstTextOf(content),
             ...tokens,
             invocation_latency: 0,
             first_byte_latency: latencyMs
         }
         await this.saveThread(ctx, session_id, chatRequest, response);
 
-        const choices = content.map((c: any, index: number) => {
-            if (c.text) {
-                return {
-                    index,
-                    text: c.text
-                }
-            }
-        });
+        // Only text blocks become choices, so a reasoning block does not leave an undefined hole in the list.
+        const choices = content
+            .filter((c: any) => c.text)
+            .map((c: any, index: number) => ({ index, text: c.text }));
         return {
             model: chatRequest.model,
             choices, usage: {
